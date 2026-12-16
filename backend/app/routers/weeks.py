@@ -101,3 +101,4 @@ def get_course_week_history(
     db: Session = Depends(get_db),
 ):
     return get_course_weeks_history(db, current_user, course_id)
+

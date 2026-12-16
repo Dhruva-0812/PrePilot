@@ -702,6 +702,7 @@ def generate_daily_learning_plan_for_user(
             user_id=user.id,
             topic_id=primary_topic.id if primary_topic else None,
             week_number=active_week_no,
+            subject=pkg_dump["subject"],
             topic=pkg_dump["topic"],
             learning_objectives=pkg_dump["learning_objectives"],
             detailed_explanation=pkg_dump["detailed_explanation"],

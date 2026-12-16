@@ -248,3 +248,4 @@ def test_existing_progress_survives_cleanup(client: TestClient):
         assert tp.notes == "Keep my notes"
     finally:
         db.close()
+

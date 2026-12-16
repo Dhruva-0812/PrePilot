@@ -88,3 +88,4 @@ class CourseWeekHistoryOut(BaseModel):
     active_week: Optional[CurriculumWeekOut] = None
     completed_weeks: List[CurriculumWeekOut] = []
     locked_weeks: List[LockedWeekPlaceholderOut] = []
+

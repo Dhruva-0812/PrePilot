@@ -610,3 +610,4 @@ def migrate_existing_users_to_one_week(db: Session) -> None:
                     )
                 )
         db.commit()
+
