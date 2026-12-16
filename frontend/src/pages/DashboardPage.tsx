@@ -25,7 +25,7 @@ import {
 } from "recharts";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
-import type { DailyTask } from "../types";
+import type { DailyPlanBundle, DailyTask } from "../types";
 
 interface AnalyticsOverview {
   summary: {
@@ -54,6 +54,7 @@ const MOTIVATIONS = [
 export default function DashboardPage() {
   const { user } = useAuth();
   const [tasks, setTasks] = useState<DailyTask[]>([]);
+  const [dailyBundle, setDailyBundle] = useState<DailyPlanBundle | null>(null);
   const [adaptationSummary, setAdaptationSummary] = useState("");
   const [overview, setOverview] = useState<AnalyticsOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -63,12 +64,13 @@ export default function DashboardPage() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [taskRes, ovRes] = await Promise.all([
-        api.get<{ date: string; adaptation_summary: string; tasks: DailyTask[] }>("/api/tasks/today"),
+      const [planRes, ovRes] = await Promise.all([
+        api.get<DailyPlanBundle>("/api/plans/today"),
         api.get<AnalyticsOverview>("/api/analytics/overview?days=14"),
       ]);
-      setTasks(taskRes.tasks);
-      setAdaptationSummary(taskRes.adaptation_summary);
+      setDailyBundle(planRes);
+      setTasks(planRes.tasks);
+      setAdaptationSummary(planRes.plan.adaptation_summary);
       setOverview(ovRes);
     } finally {
       setLoading(false);
@@ -98,9 +100,10 @@ export default function DashboardPage() {
   const handleRegenerateMission = async () => {
     setRegenerating(true);
     try {
-      const res = await api.post<{ adaptation_summary: string; tasks: DailyTask[] }>("/api/tasks/generate");
+      const res = await api.post<DailyPlanBundle>("/api/plans/generate");
+      setDailyBundle(res);
       setTasks(res.tasks);
-      setAdaptationSummary(res.adaptation_summary);
+      setAdaptationSummary(res.plan.adaptation_summary);
     } finally {
       setRegenerating(false);
     }
@@ -184,9 +187,19 @@ export default function DashboardPage() {
               <h2 className="font-display text-xl font-bold">Daily Learning Mission</h2>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{adaptationSummary}</p>
             </div>
-            <span className="font-mono text-xs text-[#35D6C0]">
-              {tasks.filter((t) => t.status === "completed").length} / {tasks.length} completed
-            </span>
+            <div className="flex items-center gap-3">
+              {dailyBundle?.plan && (
+                <Link
+                  to={`/app/lesson/${dailyBundle.plan.id}`}
+                  className="rounded-lg border border-[#35D6C0]/40 bg-[#35D6C0]/10 px-3 py-1 font-mono text-xs font-semibold text-[#35D6C0] hover:bg-[#35D6C0]/20"
+                >
+                  Open Lesson: {dailyBundle.plan.topic_title.slice(0, 28)}
+                </Link>
+              )}
+              <span className="font-mono text-xs text-[#35D6C0]">
+                {tasks.filter((t) => t.status === "completed").length} / {tasks.length} completed
+              </span>
+            </div>
           </div>
 
           <div className="mt-4 space-y-3">

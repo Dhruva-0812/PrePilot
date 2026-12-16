@@ -4,12 +4,14 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  BookOpenCheck,
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
   Code2,
   Cpu,
+  FileBarChart2,
   FolderGit2,
   GitBranch,
   GraduationCap,
@@ -19,10 +21,13 @@ import {
   Moon,
   Search,
   Settings,
+  ShieldCheck,
   Sparkles,
   Sun,
+  Target,
   User as UserIcon,
   X,
+  Zap,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
@@ -31,6 +36,11 @@ import type { NotificationItem } from "../../types";
 
 const NAV_ITEMS = [
   { label: "Dashboard", to: "/app/dashboard", icon: LayoutDashboard },
+  { label: "Daily Mission", to: "/app/daily-mission", icon: Zap },
+  { label: "Lesson Viewer", to: "/app/lesson", icon: BookOpenCheck },
+  { label: "Code Lab", to: "/app/code-lab", icon: ShieldCheck },
+  { label: "Weekly DSA", to: "/app/weekly-dsa", icon: Target },
+  { label: "Weekly Report", to: "/app/weekly-report", icon: FileBarChart2 },
   { label: "Learning Hub", to: "/app/learning-hub", icon: BookOpen },
   { label: "GATE 2027", to: "/app/gate-2027", icon: GraduationCap },
   { label: "Python + C", to: "/app/python-c", icon: Code2 },

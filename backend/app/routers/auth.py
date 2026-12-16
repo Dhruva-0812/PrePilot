@@ -23,6 +23,7 @@ from app.schemas.all_schemas import (
     VerifyEmailRequest,
 )
 from app.services.seed_projects import seed_user_workspace
+from app.services.week_service import migrate_existing_users_to_one_week
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 settings = get_settings()
@@ -67,8 +68,9 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(user)
 
-    # Initialize user's project workspace, starter assignments, and calendar
+    # Initialize user's project workspace, starter assignments, calendar, and Week 1 ONLY
     seed_user_workspace(db, user.id)
+    migrate_existing_users_to_one_week(db)
 
     token = create_access_token(str(user.id))
     resp = {

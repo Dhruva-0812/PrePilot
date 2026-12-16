@@ -10,6 +10,7 @@ import {
   GraduationCap,
   HelpCircle,
   Loader2,
+  Lock,
   RefreshCw,
   Sparkles,
   Video,
@@ -23,6 +24,7 @@ export default function TopicStudioPage() {
   const [pathTopics, setPathTopics] = useState<LearningPath | null>(null);
   const [prompts, setPrompts] = useState<VideoPrompt[]>([]);
   const [loading, setLoading] = useState(true);
+  const [lockedMessage, setLockedMessage] = useState<string | null>(null);
 
   // Interactive tabs & state
   const [codeLang, setCodeLang] = useState<"python" | "c">("python");
@@ -45,6 +47,7 @@ export default function TopicStudioPage() {
   useEffect(() => {
     if (!slug) return;
     setLoading(true);
+    setLockedMessage(null);
     setQuizResult(null);
     api
       .get<TopicDetail>(`/api/learning/topics/${slug}`)
@@ -58,6 +61,9 @@ export default function TopicStudioPage() {
         ]);
         setPathTopics(pathsRes[0] || null);
         setPrompts(promptsRes);
+      })
+      .catch((err: unknown) => {
+        setLockedMessage(err instanceof Error ? err.message : "This topic is currently locked.");
       })
       .finally(() => setLoading(false));
   }, [slug]);
@@ -127,10 +133,25 @@ export default function TopicStudioPage() {
     setPrompts((prev) => prev.map((item) => (item.id === p.id ? updated : item)));
   };
 
-  if (loading || !topic) {
+  if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
         <Loader2 className="h-7 w-7 animate-spin text-[#7865F5]" />
+      </div>
+    );
+  }
+
+  if (lockedMessage || !topic) {
+    return (
+      <div className="aurora-card mx-auto max-w-xl p-8 text-center">
+        <Lock className="mx-auto h-10 w-10 text-[#FFB86B]" />
+        <h2 className="mt-3 font-display text-xl font-bold">Future Week Locked</h2>
+        <p className="mt-2 text-sm text-[var(--text-secondary)]">
+          {lockedMessage || "Complete and review your active week before opening future topics."}
+        </p>
+        <Link to="/app/learning-hub" className="btn-primary mt-5 inline-block px-5 py-2.5 text-sm">
+          Return to Active Week in Learning Hub
+        </Link>
       </div>
     );
   }
@@ -146,22 +167,35 @@ export default function TopicStudioPage() {
           <div className="mt-1 text-xs text-[var(--text-secondary)]">Week &amp; Topic Navigator</div>
         </div>
         <div className="mt-3 max-h-[65vh] space-y-1.5 overflow-y-auto pr-1">
-          {(pathTopics?.topics || []).map((t) => (
-            <Link
-              key={t.slug}
-              to={`/app/topic/${t.slug}`}
-              className={`flex items-center justify-between rounded-xl px-3 py-2 text-xs transition ${
-                t.slug === topic.slug
-                  ? "bg-[#7865F5]/20 font-semibold text-[#7865F5] dark:text-white border border-[#7865F5]/40"
-                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]"
-              }`}
-            >
-              <span className="truncate">
-                W{t.week_number} · {t.title}
-              </span>
-              {t.status === "completed" && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#35D6C0]" />}
-            </Link>
-          ))}
+          {(pathTopics?.topics || []).map((t) =>
+            t.locked ? (
+              <div
+                key={t.slug}
+                title="Locked until previous week is reviewed"
+                className="flex cursor-not-allowed items-center justify-between rounded-xl px-3 py-2 text-xs text-[var(--text-secondary)] opacity-50"
+              >
+                <span className="truncate">
+                  W{t.week_number} · {t.title}
+                </span>
+                <Lock className="h-3.5 w-3.5 shrink-0" />
+              </div>
+            ) : (
+              <Link
+                key={t.slug}
+                to={`/app/topic/${t.slug}`}
+                className={`flex items-center justify-between rounded-xl px-3 py-2 text-xs transition ${
+                  t.slug === topic.slug
+                    ? "bg-[#7865F5]/20 font-semibold text-[#7865F5] dark:text-white border border-[#7865F5]/40"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]"
+                }`}
+              >
+                <span className="truncate">
+                  W{t.week_number} · {t.title}
+                </span>
+                {t.status === "completed" && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#35D6C0]" />}
+              </Link>
+            )
+          )}
         </div>
       </aside>
 

@@ -126,6 +126,8 @@ class TopicSummaryOut(BaseModel):
     is_gate_relevant: bool
     status: str = "not_started"
     completion_percent: int = 0
+    locked: bool = False
+    week_status: str = "PUBLISHED"
 
 
 class LearningPathOut(BaseModel):
@@ -138,6 +140,9 @@ class LearningPathOut(BaseModel):
     estimated_hours: int
     accent_color: str
     completion_percent: int = 0
+    active_week_number: int = 1
+    active_week_id: Optional[int] = None
+    active_week_status: str = "PUBLISHED"
     topics: List[TopicSummaryOut] = []
 
 
@@ -282,6 +287,8 @@ class AssignmentUpdate(BaseModel):
 class AssignmentOut(BaseModel):
     id: int
     topic_id: Optional[int]
+    week_number: int = 1
+    curriculum_week_id: Optional[int] = None
     title: str
     subject: str
     description: str

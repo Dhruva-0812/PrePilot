@@ -182,22 +182,23 @@ def seed_user_workspace(db: Session, user_id: int) -> None:
                 )
             )
 
-    # Seed starter assignments if none exist
+    # Seed starter Week 1 assignments only (future weeks' assignments are created when unlocked!)
     if db.query(Assignment).filter(Assignment.user_id == user_id).count() == 0:
         today = datetime.now(timezone.utc).date()
-        topics = db.query(Topic).limit(6).all()
-        t_ids = [t.id for t in topics] + [None] * 6
+        week1_topics = db.query(Topic).filter(Topic.week_number == 1).limit(4).all()
+        t_ids = [t.id for t in week1_topics] + [None] * 4
         starter_assignments = [
-            ("Two-Pointer & Prefix Sum Problem Set", "DSA", "Solve 4 array optimization problems in O(n) time without nested loops.", "Submit clean Python or C implementations along with time/space complexity justification.", "Medium", (today + timedelta(days=2)).isoformat(), 75, "in_progress", t_ids[0]),
-            ("Custom Dynamic Array & Pointer Arithmetic Lab", "C", "Implement a resizable integer vector in C using malloc, realloc, and free with zero leaks.", "Include push, pop, get, and destroy functions; verify bounds checks.", "Hard", (today + timedelta(days=4)).isoformat(), 90, "not_started", t_ids[1]),
-            ("GATE OS Numerical Practice: CPU Scheduling & TLB", "GATE", "Compute average waiting time, turnaround time, and TLB effective access time across 5 GATE-level scenarios.", "Show step-by-step Gantt charts and formula substitutions in the text response.", "Hard", (today + timedelta(days=3)).isoformat(), 60, "not_started", t_ids[2]),
-            ("Leak-Free Scikit-Learn Regression Pipeline", "AI/ML", "Build a preprocessing + Ridge regression pipeline with 5-fold cross-validation.", "Submit Python code and explain why scalers must fit only on training folds.", "Medium", (today + timedelta(days=5)).isoformat(), 65, "not_started", t_ids[3]),
+            ("Week 1: Two-Pointer & Prefix Sum Problem Set", "DSA", "Solve array optimization problems in O(n) time without nested loops.", "Submit clean Python or C implementations along with time/space complexity justification.", "Medium", (today + timedelta(days=3)).isoformat(), 75, "in_progress", t_ids[0]),
+            ("Week 1: Python Fundamentals & Built-in Structures Lab", "Python", "Implement clean data-processing helpers with lists, dicts, and sets plus edge-case checks.", "Submit Python code via Code Lab or assignment text.", "Easy", (today + timedelta(days=5)).isoformat(), 60, "not_started", t_ids[1]),
+            ("Week 1: C Compilation, Types & Bitwise Operators Drill", "C", "Write C11 bit-manipulation helpers with strict bounds and overflow awareness.", "Submit C code via Code Lab or assignment text.", "Medium", (today + timedelta(days=4)).isoformat(), 60, "not_started", t_ids[2]),
+            ("Week 1: GATE Programming & Complexity Warmup", "GATE", "Trace recursion & asymptotic complexity recurrences on Week 1 GATE CS problems.", "Provide step-by-step recurrence derivations in the text response.", "Medium", (today + timedelta(days=6)).isoformat(), 60, "not_started", t_ids[3]),
         ]
         for title, subj, desc, instr, diff, due, mins, st, tid in starter_assignments:
             db.add(
                 Assignment(
                     user_id=user_id,
                     topic_id=tid,
+                    week_number=1,
                     title=title,
                     subject=subj,
                     description=desc,

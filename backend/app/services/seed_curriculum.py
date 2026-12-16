@@ -571,9 +571,118 @@ int main(void) {{
     )
 
 
+def _build_lightweight_topic_outline(
+    slug: str,
+    title: str,
+    category: str,
+    week: int,
+    order: int,
+    difficulty: str,
+    minutes: int,
+    prereqs: List[str],
+) -> Dict[str, Any]:
+    """
+    Lightweight roadmap placeholder for future locked weeks (Week 2+).
+    Contains NO pre-generated explanations, code implementations, questions, or assessments.
+    """
+    is_gate = category == "gate" or category == "dsa" or slug in {"c-pointers", "c-dma"}
+    return {
+        "slug": slug,
+        "title": title,
+        "week_number": week,
+        "order_index": order,
+        "difficulty": difficulty,
+        "estimated_minutes": minutes,
+        "prerequisites": prereqs,
+        "learning_objectives": [],
+        "introduction": "",
+        "explanation": "",
+        "formulas": [],
+        "diagram_spec": {},
+        "examples": [],
+        "python_code": "",
+        "c_code": "",
+        "py_vs_c_comparison": [],
+        "time_complexity": "",
+        "space_complexity": "",
+        "common_mistakes": [],
+        "practice_questions": [],
+        "interview_questions": [],
+        "gate_pyqs": [],
+        "assessment": [],
+        "is_gate_relevant": is_gate,
+    }
+
+
+def hydrate_topic_content_for_week(db: Session, path_id: int, week_number: int) -> None:
+    """
+    Populates full lesson content for topics in (path_id, week_number) ONLY when that week is unlocked/published.
+    Never hydrates future weeks beyond the requested week_number.
+    """
+    path = db.query(LearningPath).filter(LearningPath.id == path_id).first()
+    if not path:
+        return
+    path_def = next((p for p in PATHS_AND_TOPICS if p["slug"] == path.slug), None)
+    if not path_def:
+        return
+
+    meta_by_slug = {
+        t_slug: (t_title, wk, idx, diff, mins, prereqs)
+        for idx, (t_slug, t_title, wk, diff, mins, prereqs) in enumerate(path_def["topics"], start=1)
+        if wk == week_number
+    }
+    topics = db.query(Topic).filter(Topic.path_id == path_id, Topic.week_number == week_number).all()
+    for t in topics:
+        if t.explanation and t.python_code and t.assessment:
+            continue
+        meta = meta_by_slug.get(t.slug)
+        if not meta:
+            continue
+        t_title, wk, idx, diff, mins, prereqs = meta
+        payload = _generate_default_topic_payload(path_def["category"], t.slug, t_title, wk, idx, diff, mins, prereqs)
+        for k, v in payload.items():
+            setattr(t, k, v)
+    db.flush()
+
+
+def archive_unstarted_future_weeks(db: Session) -> int:
+    """
+    Reversible cleanup for pre-existing databases: converts unstarted Week 2+ topics
+    into lightweight roadmap outlines without deleting any user progress.
+    """
+    from app.models.learning import TopicProgress
+
+    progressed_topic_ids = {r[0] for r in db.query(TopicProgress.topic_id).distinct().all()}
+    future_topics = db.query(Topic).filter(Topic.week_number > 1).all()
+    cleaned = 0
+    for t in future_topics:
+        if t.id in progressed_topic_ids:
+            continue
+        if t.explanation or t.python_code or t.c_code or t.assessment:
+            t.learning_objectives = []
+            t.introduction = ""
+            t.explanation = ""
+            t.formulas = []
+            t.diagram_spec = {}
+            t.examples = []
+            t.python_code = ""
+            t.c_code = ""
+            t.py_vs_c_comparison = []
+            t.common_mistakes = []
+            t.practice_questions = []
+            t.interview_questions = []
+            t.gate_pyqs = []
+            t.assessment = []
+            cleaned += 1
+    if cleaned:
+        db.commit()
+    return cleaned
+
+
 def seed_curriculum(db: Session) -> None:
     existing_count = db.query(LearningPath).count()
     if existing_count >= len(PATHS_AND_TOPICS):
+        archive_unstarted_future_weeks(db)
         return
 
     for path_def in PATHS_AND_TOPICS:
@@ -595,9 +704,15 @@ def seed_curriculum(db: Session) -> None:
         for idx, (t_slug, t_title, week, diff, mins, prereqs) in enumerate(path_def["topics"], start=1):
             exists = db.query(Topic).filter(Topic.slug == t_slug).first()
             if not exists:
-                payload = _generate_default_topic_payload(
-                    path_def["category"], t_slug, t_title, week, idx, diff, mins, prereqs
-                )
+                if week == 1:
+                    payload = _generate_default_topic_payload(
+                        path_def["category"], t_slug, t_title, week, idx, diff, mins, prereqs
+                    )
+                else:
+                    # Only lightweight topic title & roadmap metadata for Week 2+ until unlocked
+                    payload = _build_lightweight_topic_outline(
+                        t_slug, t_title, path_def["category"], week, idx, diff, mins, prereqs
+                    )
                 db.add(Topic(path_id=path.id, **payload))
 
     db.commit()

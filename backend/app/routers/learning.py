@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.learning import LearningPath, Topic, TopicProgress
+from app.models.pipeline import CurriculumWeek
 from app.models.user import User
 from app.models.workspace import Assignment, Project, StudySession
 from app.schemas.all_schemas import (
@@ -16,6 +17,12 @@ from app.schemas.all_schemas import (
     TopicSummaryOut,
 )
 from app.services.ai_engine import _ensure_topic_video_prompts
+from app.services.seed_curriculum import hydrate_topic_content_for_week
+from app.services.week_service import (
+    generate_current_week,
+    get_active_week,
+    get_unlocked_week_limit,
+)
 
 router = APIRouter(prefix="/api/learning", tags=["learning"])
 
@@ -54,12 +61,32 @@ def list_learning_paths(
 
     result = []
     for p in paths:
+        active_week = get_active_week(db, current_user.id, p.id)
+        if not active_week:
+            has_any_wk = (
+                db.query(CurriculumWeek)
+                .filter(CurriculumWeek.user_id == current_user.id, CurriculumWeek.course_id == p.id)
+                .count()
+            )
+            if has_any_wk == 0:
+                active_week = generate_current_week(
+                    db, current_user, str(p.id), max_weeks=1, include_future_weeks=False, use_gemini=False
+                )
+        unlocked_limit = get_unlocked_week_limit(db, current_user.id, p.id)
+        active_wk_no = active_week.week_number if active_week else unlocked_limit
+
         topic_summaries = []
         total_pct = 0
         for t in p.topics:
+            is_locked = t.week_number > unlocked_limit
             prog = progress_map.get(t.id)
             pct = prog.completion_percent if prog else 0
-            st = prog.status if prog else "not_started"
+            st = "locked" if is_locked else (prog.status if prog else "not_started")
+            wk_status = (
+                "LOCKED"
+                if is_locked
+                else (active_week.status if active_week and t.week_number == active_week.week_number else "COMPLETED")
+            )
             total_pct += pct
             topic_summaries.append(
                 TopicSummaryOut(
@@ -75,6 +102,8 @@ def list_learning_paths(
                     is_gate_relevant=t.is_gate_relevant,
                     status=st,
                     completion_percent=pct,
+                    locked=is_locked,
+                    week_status=wk_status,
                 )
             )
         avg_pct = int(total_pct / len(p.topics)) if p.topics else 0
@@ -89,6 +118,9 @@ def list_learning_paths(
                 estimated_hours=p.estimated_hours,
                 accent_color=p.accent_color,
                 completion_percent=avg_pct,
+                active_week_number=active_wk_no,
+                active_week_id=active_week.id if active_week else None,
+                active_week_status=active_week.status if active_week else "COMPLETED",
                 topics=topic_summaries,
             )
         )
@@ -106,6 +138,18 @@ def get_topic_detail(
         raise HTTPException(status_code=404, detail="Topic not found.")
 
     path = db.query(LearningPath).filter(LearningPath.id == topic.path_id).first()
+    if path:
+        active_week = get_active_week(db, current_user.id, path.id)
+        unlocked_limit = get_unlocked_week_limit(db, current_user.id, path.id)
+        if topic.week_number > unlocked_limit:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Week {topic.week_number} is locked. Complete and review Week {unlocked_limit} before unlocking future content.",
+            )
+        hydrate_topic_content_for_week(db, path.id, topic.week_number)
+        if active_week and active_week.week_number == topic.week_number and active_week.status == "PUBLISHED":
+            active_week.status = "IN_PROGRESS"
+        db.refresh(topic)
     prog = (
         db.query(TopicProgress)
         .filter(TopicProgress.user_id == current_user.id, TopicProgress.topic_id == topic.id)
@@ -307,7 +351,10 @@ def global_search(
     db: Session = Depends(get_db),
 ):
     term = f"%{q.strip()}%"
-    topics = db.query(Topic).filter(Topic.title.ilike(term)).limit(8).all()
+    raw_topics = db.query(Topic).filter(Topic.title.ilike(term)).limit(20).all()
+    topics = [
+        t for t in raw_topics if t.week_number <= get_unlocked_week_limit(db, current_user.id, t.path_id)
+    ][:8]
     projects = (
         db.query(Project)
         .filter(Project.user_id == current_user.id, Project.title.ilike(term))

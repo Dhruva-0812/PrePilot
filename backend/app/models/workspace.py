@@ -15,6 +15,8 @@ class Assignment(Base):
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     topic_id = Column(Integer, ForeignKey("topics.id", ondelete="SET NULL"), nullable=True)
+    week_number = Column(Integer, default=1, index=True)
+    curriculum_week_id = Column(Integer, ForeignKey("curriculum_weeks.id", ondelete="SET NULL"), nullable=True)
     title = Column(String(200), nullable=False)
     subject = Column(String(60), nullable=False)
     description = Column(Text, nullable=False)

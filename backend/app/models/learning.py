@@ -105,11 +105,15 @@ class VideoPrompt(Base):
 
 class DailyTask(Base):
     __tablename__ = "daily_tasks"
+    __table_args__ = (UniqueConstraint("user_id", "scheduled_date", "task_key", name="uq_user_date_task_key"),)
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    plan_id = Column(Integer, ForeignKey("learning_plans.id", ondelete="SET NULL"), nullable=True, index=True)
+    curriculum_item_id = Column(Integer, ForeignKey("master_curriculum_items.id", ondelete="SET NULL"), nullable=True)
     topic_id = Column(Integer, ForeignKey("topics.id", ondelete="SET NULL"), nullable=True)
     scheduled_date = Column(String(20), index=True, nullable=False)  # YYYY-MM-DD
+    task_key = Column(String(120), nullable=True)
     subject = Column(String(60), nullable=False)  # GATE, Python, C, DSA, AI/ML, Major Project, Mini Project, B.E. Honours
     title = Column(String(200), nullable=False)
     topic_name = Column(String(180), nullable=False)

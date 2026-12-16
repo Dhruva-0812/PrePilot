@@ -20,6 +20,11 @@ import AnalyticsPage from "./pages/AnalyticsPage";
 import CalendarPage from "./pages/CalendarPage";
 import ProfilePage from "./pages/ProfilePage";
 import SettingsPage from "./pages/SettingsPage";
+import DailyMissionPage from "./pages/DailyMissionPage";
+import LessonViewerPage from "./pages/LessonViewerPage";
+import CodeWorkspacePage from "./pages/CodeWorkspacePage";
+import WeeklyDSAPage from "./pages/WeeklyDSAPage";
+import WeeklyReportPage from "./pages/WeeklyReportPage";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -66,6 +71,12 @@ export default function App() {
             >
               <Route index element={<Navigate to="/app/dashboard" replace />} />
               <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="daily-mission" element={<DailyMissionPage />} />
+              <Route path="lesson" element={<LessonViewerPage />} />
+              <Route path="lesson/:planId" element={<LessonViewerPage />} />
+              <Route path="code-lab" element={<CodeWorkspacePage />} />
+              <Route path="weekly-dsa" element={<WeeklyDSAPage />} />
+              <Route path="weekly-report" element={<WeeklyReportPage />} />
               <Route path="learning-hub" element={<LearningHubPage />} />
               <Route
                 path="gate-2027"
